@@ -84,8 +84,14 @@ function AppContent() {
           };
         });
         items.sort((a, b) => {
-          const aTime = a.createdAt ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
-          const bTime = b.createdAt ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+          const aTime =
+            a.createdAt && typeof a.createdAt.toMillis === 'function'
+              ? a.createdAt.toMillis()
+              : Number.MAX_SAFE_INTEGER;
+          const bTime =
+            b.createdAt && typeof b.createdAt.toMillis === 'function'
+              ? b.createdAt.toMillis()
+              : Number.MAX_SAFE_INTEGER;
           return aTime - bTime;
         });
         setEmployees(items);
