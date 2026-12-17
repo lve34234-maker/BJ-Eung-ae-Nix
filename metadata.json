@@ -1,0 +1,6 @@
+{
+  "name": "BJ응애닉스",
+  "description": "BJ응애닉스 사내 임직원 안내 및 직급 관리 포털",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

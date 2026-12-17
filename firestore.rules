@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'lve34234@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTextColor(color) {
+      return color is string
+        && color.size() <= 16
+        && color in ['default', 'gold', 'navy', 'emerald', 'crimson'];
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['name', 'rank', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name',
+          'rank',
+          'isPublic',
+          'isBold',
+          'isItalic',
+          'isUnderline',
+          'isStrike',
+          'textColor',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 40
+        && data.rank is string
+        && data.rank.size() >= 1
+        && data.rank.size() <= 30
+        && data.isPublic is bool
+        && data.isPublic == true
+        && (!('isBold' in data) || data.isBold is bool)
+        && (!('isItalic' in data) || data.isItalic is bool)
+        && (!('isUnderline' in data) || data.isUnderline is bool)
+        && (!('isStrike' in data) || data.isStrike is bool)
+        && (!('textColor' in data) || isValidTextColor(data.textColor))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public non-PII company employee directory (names, ranks, and display styling)
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isAdmin()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().isPublic == existing().isPublic
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'rank',
+          'isBold',
+          'isItalic',
+          'isUnderline',
+          'isStrike',
+          'textColor',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(employeeId);
+    }
+
+    // Admin registry (read own record only; write disabled from client)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
